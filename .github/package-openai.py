@@ -22,8 +22,11 @@ def package(root, output):
     skills = sorted((source / 'skills').glob('*/SKILL.md'))
     if not skills:
         raise ValueError('Expected command skills')
+    policies = sorted((source / 'skills').glob('*/agents/openai.yaml'))
+    if {p.parent.parent.name for p in policies} != {s.parent.name for s in skills}:
+        raise ValueError('Expected agents/openai.yaml for every command skill')
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for item in paths + skills:
+        for item in paths + skills + policies:
             archive.writestr(str(item.relative_to(source)), item.read_bytes())
     return manifest['name'], manifest['version'], len(skills)
 

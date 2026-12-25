@@ -36,7 +36,8 @@ for name, source in codex.items():
     }:
         raise ValueError(f'{name}: registered public desktop OAuth settings required')
 
-# Both clients expose the same thin command wrappers without an updater.
+# Both clients expose the same thin command wrappers without an updater, and Codex disables implicit invocation via agents/openai.yaml.
+CODEX_SKILL_POLICY = b'policy:\n  allow_implicit_invocation: false\n'
 for name, source in codex.items():
     claude_skills = {p.relative_to(root / claude[name]): p.read_bytes() for p in (root / claude[name] / 'skills').glob('*/SKILL.md')}
     codex_skills = {p.relative_to(root / source): p.read_bytes() for p in (root / source / 'skills').glob('*/SKILL.md')}
@@ -45,6 +46,9 @@ for name, source in codex.items():
     for relative, body in codex_skills.items():
         if body != claude_skills[relative]:
             raise ValueError(f'{name}: {relative} must match the thin Claude command wrapper')
+        policy_path = root / source / relative.parent / 'agents' / 'openai.yaml'
+        if not policy_path.is_file() or policy_path.read_bytes() != CODEX_SKILL_POLICY:
+            raise ValueError(f'{name}: {relative.parent}/agents/openai.yaml must disable implicit invocation')
     for plugin in (root / claude[name], root / source):
         allowed = {'.claude-plugin', '.codex-plugin', '.mcp.json', 'skills', '.DS_Store'}
         extra = {p.name for p in plugin.iterdir()} - allowed

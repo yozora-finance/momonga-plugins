@@ -23,13 +23,17 @@ class DesktopPackageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'momonga.zip'
             skills = [str(skill.relative_to(SOURCE)) for skill in sorted((SOURCE / 'skills').glob('*/SKILL.md'))]
+            policies = [str(policy.relative_to(SOURCE)) for policy in sorted((SOURCE / 'skills').glob('*/agents/openai.yaml'))]
+            self.assertEqual(len(policies), len(skills))
             identity = package(ROOT, output)
             self.assertEqual(identity, ('momonga-search', MANIFEST['version'], len(skills)))
             with zipfile.ZipFile(output) as archive:
-                expected = ['.codex-plugin/plugin.json', '.mcp.json'] + skills
+                expected = ['.codex-plugin/plugin.json', '.mcp.json'] + skills + policies
                 self.assertEqual(sorted(archive.namelist()), sorted(expected))
                 for relative in expected:
                     self.assertEqual(archive.read(relative), (SOURCE / relative).read_bytes())
+                for policy in policies:
+                    self.assertIn(b'allow_implicit_invocation: false', archive.read(policy))
                 manifest = json.loads(archive.read('.codex-plugin/plugin.json'))
                 connection = json.loads(archive.read(manifest['mcpServers'].removeprefix('./')))
                 self.assertEqual(connection['mcpServers']['momonga']['url'], 'https://mcp.momongasearch.com/mcp')
